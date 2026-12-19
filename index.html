@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>STREET RACING X</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050816;color:#fff;font-family:Arial,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;display:block}
+button{font:inherit;cursor:pointer;color:#fff;background:rgba(13,20,38,.88);border:1px solid rgba(255,255,255,.4);border-radius:14px;padding:12px 16px;font-weight:800}
+button:active,.active{background:#ff2d55!important;transform:scale(.96)}
+#hud{position:fixed;top:calc(8px + env(safe-area-inset-top));left:8px;z-index:10;display:none;gap:6px;flex-wrap:wrap;max-width:96vw}
+#hud.on{display:flex}
+#hud div,#hud button{background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:7px 9px;font-weight:800}
+#toast{position:fixed;left:50%;top:16%;transform:translate(-50%,-8px);z-index:60;background:rgba(0,0,0,.78);padding:12px 18px;border-radius:14px;font-size:19px;font-weight:900;opacity:0;pointer-events:none;transition:.25s}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.overlay{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(3,6,18,.55)}
+.hidden{display:none!important}
+.card{width:min(540px,94vw);max-height:92vh;overflow:auto;text-align:center;background:rgba(8,12,28,.96);border:1px solid rgba(0,229,255,.6);border-radius:24px;padding:24px;box-shadow:0 0 45px rgba(0,229,255,.25)}
+h1{margin:0 0 8px;font-size:40px;text-shadow:0 0 18px #00e5ff}
+h2{margin-top:0}
+.sub{opacity:.92;line-height:1.45}
+.menuBtn{width:100%;font-size:21px;padding:15px;margin:7px 0;border:none;background:linear-gradient(90deg,#1464ff,#00c8ff)}
+#playBtn{background:linear-gradient(90deg,#ff2d55,#ff9f1c);font-size:25px}
+.help{text-align:left;line-height:1.6;background:rgba(255,255,255,.07);border-radius:14px;padding:12px 14px;margin:14px 0}
+.carBtn{width:100%;margin:7px 0;font-size:17px;color:#101010;border:3px solid rgba(255,255,255,.6)}
+#touch{position:fixed;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom));z-index:15;display:none;justify-content:space-between;padding:0 12px;pointer-events:none}
+#touch.on{display:flex}
+.tgroup{display:flex;gap:9px;align-items:flex-end;pointer-events:auto}
+#touch button{width:64px;height:64px;border-radius:50%;font-size:13px;padding:2px;background:rgba(10,18,36,.82)}
+#touch .gas{background:rgba(0,145,70,.88);width:72px;height:72px}
+input[type=range]{width:100%}
+.smallBtn{font-size:14px;padding:9px}
+@media(max-width:600px){h1{font-size:31px}#hud{font-size:12px}#touch button{width:58px;height:58px}#touch .gas{width:66px;height:66px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div>🏁 <span id="hudScore">0</span> м</div>
+  <div>🪙 <span id="hudCoins">0</span></div>
+  <div><span id="hudLives">❤️❤️❤️</span></div>
+  <div>Ур. <span id="hudLevel">1</span></div>
+  <div>🚗 <span id="hudSpeed">0</span></div>
+  <div>N₂O <span id="hudNitro">100</span>%</div>
+  <button id="pauseBtn">⏸</button>
+</div>
+
+<div id="toast"></div>
+
+<div id="touch">
+  <div class="tgroup">
+    <button data-k="left">◀</button>
+    <button data-k="right">▶</button>
+  </div>
+  <div class="tgroup">
+    <button data-k="brake">ТОРМОЗ</button>
+    <button data-k="nitro">NITRO</button>
+    <button class="gas" data-k="gas">ГАЗ</button>
+  </div>
+</div>
+
+<div id="menu" class="overlay">
+  <div class="card">
+    <h1>STREET RACING X</h1>
+    <p class="sub">Уворачивайся от машин, собирай монеты и покупай новые авто. Для игры удобнее повернуть телефон горизонтально.</p>
+    <p>🪙 Монеты: <b id="menuMoney">0</b> · 🏆 Рекорд: <b id="bestMenu">0</b> м</p>
+    <button id="playBtn" class="menuBtn">▶ PLAY</button>
+    <button id="garageBtn" class="menuBtn">🚗 GARAGE</button>
+    <button id="settingsBtn" class="menuBtn">⚙️ SETTINGS</button>
+    <button id="aboutBtn" class="menuBtn">ℹ️ ABOUT</button>
+  </div>
+</div>
+
+<div id="garage" class="overlay hidden">
+  <div class="card">
+    <h2>🚗 Гараж</h2>
+    <p>Монеты: <b id="garageMoney">0</b> 🪙</p>
+    <p class="sub">Монеты зарабатываются в гонках и сохраняются автоматически.</p>
+    <div id="carList"></div>
+    <button data-back class="menuBtn">← Назад</button>
+  </div>
+</div>
+
+<div id="settings" class="overlay hidden">
+  <div class="card">
+    <h2>⚙️ Настройки</h2>
+    <button id="soundToggle" class="menuBtn">🔇 Звук: ВЫКЛ</button>
+    <p>Чувствительность руля: <b id="sensVal">1.0</b></p>
+    <input type="range" id="sens" min="0.5" max="1.5" step="0.1">
+    <div class="help">⌨️ Компьютер: стрелки или WASD, Shift — nitro, P — пауза.<br>📱 Телефон: экранные кнопки. ГАЗ и поворот можно держать одновременно.</div>
+    <button id="resetSaveBtn" class="smallBtn">Сбросить сохранение</button>
+    <button data-back class="menuBtn">← Назад</button>
+  </div>
+</div>
+
+<div id="about" class="overlay hidden">
+  <div class="card">
+    <h2>ℹ️ Об игре</h2>
+    <p class="sub">STREET RACING X — браузерная гонка для iPhone. Прогресс, монеты, машины и настройки сохраняются в браузере автоматически. Регистрация не нужна.</p>
+    <button data-back class="menuBtn">← Назад</button>
+  </div>
+</div>
+
+<div id="tutorial" class="overlay hidden">
+  <div class="card">
+    <h2>Как водить</h2>
+    <div class="help">
+      ◀ ▶ — поворот<br>
+      ГАЗ — быстрее<br>
+      ТОРМОЗ — медленнее<br>
+      NITRO — ускорение<br>
+      🪙 Собирай монеты, не врезайся в машины!
+    </div>
+    <button id="tutStart" class="menuBtn">▶ ПОЕХАЛИ</button>
+    <button id="tutSkip" class="smallBtn">Пропустить обучение</button>
+  </div>
+</div>
+
+<div id="pausePanel" class="overlay hidden">
+  <div class="card">
+    <h2>⏸ Пауза</h2>
+    <button id="resumeBtn" class="menuBtn">▶ Продолжить</button>
+    <button id="restartPauseBtn" class="menuBtn">↺ Заново</button>
+    <button id="pauseMenuBtn" class="menuBtn">Меню</button>
+  </div>
+</div>
+
+<div id="gameOver" class="overlay hidden">
+  <div class="card">
+    <h2>💥 Авария!</h2>
+    <p>Дистанция: <b id="finalScore">0</b> м</p>
+    <p>Монет за гонку: <b id="finalCoins">0</b> 🪙</p>
+    <p>Рекорд: <b id="bestOver">0</b> м</p>
+    <button id="restartBtn" class="menuBtn">↺ Играть ещё</button>
+    <button id="overMenuBtn" class="menuBtn">Меню</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $=function(id){return document.getElementById(id);};
+const canvas=$('game'),ctx=canvas.getContext('2d');
+let W=0,H=0,anim=0;
+function resize(){W=canvas.width=window.innerWidth;H=canvas.height=window.innerHeight;}
+window.addEventListener('resize',resize);resize();
+
+const CARS=[
+ {id:0,name:'CITY START',color:'#00c8ff',price:0,power:1},
+ {id:1,name:'SPORT GT',color:'#ff2d55',price:100,power:1.13},
+ {id:2,name:'GOLD TURBO',color:'#ffd60a',price:250,power:1.26}
+];
+const SAVE_KEY='streetRacingX_save_v1';
+function defaultSave(){return{version:1,money:0,best:0,car:0,owned:[0],sound:false,sens:1,tutorial:false};}
+let save=defaultSave();
+try{
+ const raw=localStorage.getItem(SAVE_KEY);
+ if(raw){const d=JSON.parse(raw);if(d&&d.version===1){save=Object.assign(defaultSave(),d);}}
+}catch(e){}
+if(!Array.isArray(save.owned)||save.owned.length===0)save.owned=[0];
+if(!CARS[save.car])save.car=0;
+if(!(save.sens>=0.5&&save.sens<=1.5))save.sens=1;
+function persist(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch(e){}}
+
+let audioCtx=null;
+function initAudio(){
+ if(!save.sound)return;
+ if(audioCtx){if(audioCtx.state==='suspended')audioCtx.resume();return;}
+ const AC=window.AudioContext||window.webkitAudioContext;
+ if(!AC)return;
+ audioCtx=new AC();
+}
+function beep(freq,dur){
+ if(!save.sound||!audioCtx)return;
+ const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+ o.frequency.value=freq;g.gain.value=0.055;
+ o.connect(g);g.connect(audioCtx.destination);
+ o.start();o.stop(audioCtx.currentTime+(dur||0.08));
+}
+
+const panels=['menu','garage','settings','about','tutorial','pausePanel','gameOver'];
+function hideAll(){panels.forEach(function(id){$(id).classList.add('hidden');});}
+function show(id){hideAll();$(id).classList.remove('hidden');}
+let toastTimer=null;
+function toast(text){
+ const el=$('toast');el.textContent=text;el.classList.add('show');
+ clearTimeout(toastTimer);
+ toastTimer=setTimeout(function(){el.classList.remove('show');},1800);
+}
+function updateMenu(){$('menuMoney').textContent=Math.floor(save.money);$('bestMenu').textContent=Math.floor(save.best);}
+
+function renderGarage(){
+ $('garageMoney').textContent=Math.floor(save.money);
+ const box=$('carList');box.innerHTML='';
+ CARS.forEach(function(car){
+  const b=document.createElement('button');
+  b.className='carBtn';b.style.background=car.color;
+  const owned=save.owned.indexOf(car.id)>=0,sel=save.car===car.id;
+  b.textContent=car.name+(sel?'  ✓ ВЫБРАНА':owned?'  — ВЫБРАТЬ':'  — 🪙 '+car.price);
+  b.onclick=function(){
+   initAudio();
+   if(owned){save.car=car.id;beep(700);}
+   else if(save.money>=car.price){save.money-=car.price;save.owned.push(car.id);save.car=car.id;beep(900);toast('Машина куплена!');}
+   else{toast('Не хватает монет');beep(160);}
+   persist();renderGarage();updateMenu();
+  };
+  box.appendChild(b);
+ });
+}
+function syncSettings(){
+ $('soundToggle').textContent=save.sound?'🔊 Звук: ВКЛ':'🔇 Звук: ВЫКЛ';
+ $('sens').value=save.sens;$('sensVal').textContent=Number(save.sens).toFixed(1);
+}
+
+$('playBtn').onclick=function(){initAudio();if(!save.tutorial)show('tutorial');else startGame();};
+$('garageBtn').onclick=function(){renderGarage();show('garage');};
+$('settingsBtn').onclick=function(){syncSettings();show('settings');};
+$('aboutBtn').onclick=function(){show('about');};
+document.querySelectorAll('[data-back]').forEach(function(b){b.onclick=function(){updateMenu();show('menu');};});
+function fromTutorial(){save.tutorial=true;persist();initAudio();startGame();}
+$('tutStart').onclick=fromTutorial;
+$('tutSkip').onclick=fromTutorial;
+$('soundToggle').onclick=function(){save.sound=!save.sound;persist();syncSettings();if(save.sound){initAudio();beep(700);}};
+$('sens').addEventListener('input',function(e){save.sens=parseFloat(e.target.value);$('sensVal').textContent=save.sens.toFixed(1);persist();});
+$('resetSaveBtn').onclick=function(){
+ if(confirm('Сбросить деньги, машины и рекорд?')){
+  save=defaultSave();persist();syncSettings();renderGarage();updateMenu();toast('Сохранение сброшено');
+ }
+};
+
+let playing=false,paused=false,frame=0,distance=0,runCoins=0,lives=3,invuln=0,nitro=100;
+let playerX=window.innerWidth/2,enemies=[],coinsArr=[],curSpeed=0;
+const input={left:false,right:false,gas:false,brake:false,nitro:false};
+function roadRect(){const w=Math.min(W*0.88,520);return{x:(W-w)/2,w:w};}
+function playerY(){return H-140;}
+function currentCar(){return CARS[save.car]||CARS[0];}
+
+function resetGame(){
+ frame=0;distance=0;runCoins=0;lives=3;invuln=0;nitro=100;playerX=W/2;enemies=[];coinsArr=[];curSpeed=0;
+}
+function startGame(){
+ resetGame();hideAll();playing=true;paused=false;
+ $('hud').classList.add('on');$('touch').classList.add('on');
+ updateHUD();toast('Поехали!');
+}
+function endGame(){
+ playing=false;paused=false;
+ $('hud').classList.remove('on');$('touch').classList.remove('on');
+ save.best=Math.max(save.best,Math.floor(distance));persist();
+ $('finalScore').textContent=Math.floor(distance);
+ $('finalCoins').textContent=runCoins;
+ $('bestOver').textContent=Math.floor(save.best);
+ updateMenu();show('gameOver');beep(120,0.25);
+}
+function setPause(v){
+ if(!playing)return;
+ paused=v;
+ if(v)show('pausePanel');else hideAll();
+}
+function toMenu(){
+ playing=false;paused=false;
+ $('hud').classList.remove('on');$('touch').classList.remove('on');
+ Object.keys(input).forEach(function(k){input[k]=false;});
+ updateMenu();show('menu');
+}
+$('pauseBtn').onclick=function(){setPause(true);};
+$('resumeBtn').onclick=function(){setPause(false);};
+$('restartPauseBtn').onclick=function(){startGame();};
+$('pauseMenuBtn').onclick=toMenu;
+$('restartBtn').onclick=function(){startGame();};
+$('overMenuBtn').onclick=toMenu;
+
+window.addEventListener('keydown',function(e){
+ if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].indexOf(e.code)>=0)e.preventDefault();
+ if(e.code==='ArrowLeft'||e.code==='KeyA')input.left=true;
+ if(e.code==='ArrowRight'||e.code==='KeyD')input.right=true;
+ if(e.code==='ArrowUp'||e.code==='KeyW')input.gas=true;
+ if(e.code==='ArrowDown'||e.code==='KeyS')input.brake=true;
+ if(e.code==='Space')input.brake=true;
+ if(e.code==='ShiftLeft'||e.code==='ShiftRight')input.nitro=true;
+ if((e.code==='KeyP'||e.code==='Escape')&&playing)setPause(!paused);
+});
+window.addEventListener('keyup',function(e){
+ if(e.code==='ArrowLeft'||e.code==='KeyA')input.left=false;
+ if(e.code==='ArrowRight'||e.code==='KeyD')input.right=false;
+ if(e.code==='ArrowUp'||e.code==='KeyW')input.gas=false;
+ if(e.code==='ArrowDown'||e.code==='KeyS')input.brake=false;
+ if(e.code==='Space')input.brake=false;
+ if(e.code==='ShiftLeft'||e.code==='ShiftRight')input.nitro=false;
+});
+document.querySelectorAll('[data-k]').forEach(function(btn){
+ const k=btn.getAttribute('data-k');
+ const on=function(e){e.preventDefault();input[k]=true;btn.classList.add('active');initAudio();};
+ const off=function(e){e.preventDefault();input[k]=false;btn.classList.remove('active');};
+ btn.addEventListener('pointerdown',on);
+ btn.addEventListener('pointerup',off);
+ btn.addEventListener('pointercancel',off);
+ btn.addEventListener('lostpointercapture',off);
+ btn.addEventListener('pointerleave',off);
+});
+window.addEventListener('blur',function(){Object.keys(input).forEach(function(k){input[k]=false;});});
+document.addEventListener('visibilitychange',function(){if(document.hidden&&playing)setPause(true);});
+
+function spawnEnemy(){
+ const r=roadRect(),cols=['#ff3355','#ff8a00','#b56cff','#eeeeee'];
+ enemies.push({x:r.x+42+Math.random()*(r.w-84),y:-95,s:1.5+Math.random()*2.2,color:cols[Math.floor(Math.random()*cols.length)]});
+}
+function spawnCoin(){
+ const r=roadRect();
+ coinsArr.push({x:r.x+35+Math.random()*(r.w-70),y:-45});
+}
+function updateHUD(){
+ const level=1+Math.floor(distance/1000);
+ $('hudScore').textContent=Math.floor(distance);
+ $('hudCoins').textContent=runCoins;
+ $('hudLives').textContent=lives>0?'❤️'.repeat(lives):'💔';
+ $('hudLevel').textContent=level;
+ $('hudSpeed').textContent=Math.round(curSpeed*14);
+ $('hudNitro').textContent=Math.round(nitro);
+}
+function update(){
+ frame++;
+ if(invuln>0)invuln--;
+ const level=1+Math.floor(distance/1000),car=currentCar();
+ let speed=(5+Math.min(4,distance/1200))*car.power;
+ if(input.gas)speed+=2.5;
+ if(input.brake)speed=Math.max(2,speed-3);
+ if(input.nitro&&nitro>0){speed+=4;nitro=Math.max(0,nitro-0.9);}
+ else nitro=Math.min(100,nitro+0.18);
+ curSpeed=speed;
+ const steer=6.5*save.sens,r=roadRect();
+ if(input.left)playerX-=steer;
+ if(input.right)playerX+=steer;
+ playerX=Math.max(r.x+34,Math.min(r.x+r.w-34,playerX));
+ distance+=speed*0.65;
+ const spawnEvery=Math.max(34,72-level*4);
+ if(frame%spawnEvery===0)spawnEnemy();
+ if(frame%95===0)spawnCoin();
+ enemies.forEach(function(e){e.y+=e.s+speed*0.55;});
+ coinsArr.forEach(function(cn){cn.y+=speed*0.72;});
+ enemies=enemies.filter(function(e){return e.y<H+110;});
+ coinsArr=coinsArr.filter(function(cn){return cn.y<H+60;});
+ for(let i=coinsArr.length-1;i>=0;i--){
+  if(Math.abs(coinsArr[i].x-playerX)<46&&Math.abs(coinsArr[i].y-playerY())<62){
+   coinsArr.splice(i,1);runCoins++;save.money++;persist();beep(950,0.06);
+  }
+ }
+ for(let i=enemies.length-1;i>=0;i--){
+  if(Math.abs(enemies[i].x-playerX)<47&&Math.abs(enemies[i].y-playerY())<78){
+   enemies.splice(i,1);
+   if(invuln<=0){
+    lives--;invuln=120;beep(130,0.2);toast('Авария!');
+    if(lives<=0){endGame();return;}
+   }
+   break;
+  }
+ }
+ if(frame%4===0)updateHUD();
+}
+function drawCar(cx,cy,color,isPlayer){
+ if(isPlayer&&invuln>0&&Math.floor(frame/6)%2===0)return;
+ ctx.fillStyle=color;ctx.fillRect(cx-25,cy-42,50,84);
+ ctx.fillStyle='#bdefff';ctx.fillRect(cx-17,cy-25,34,19);ctx.fillRect(cx-17,cy+10,34,13);
+ ctx.fillStyle='#050505';
+ ctx.fillRect(cx-32,cy-29,8,19);ctx.fillRect(cx+24,cy-29,8,19);
+ ctx.fillRect(cx-32,cy+12,8,19);ctx.fillRect(cx+24,cy+12,8,19);
+ ctx.fillStyle='#ffffff';ctx.fillRect(cx-20,cy-40,9,5);ctx.fillRect(cx+11,cy-40,9,5);
+}
+function drawCoin(cn){
+ ctx.beginPath();ctx.fillStyle='#ffd60a';ctx.arc(cn.x,cn.y,15,0,Math.PI*2);ctx.fill();
+ ctx.beginPath();ctx.fillStyle='#fff3a0';ctx.arc(cn.x,cn.y,8,0,Math.PI*2);ctx.fill();
+}
+function draw(){
+ ctx.fillStyle='#050816';ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='#0d2b45';
+ for(let i=0;i<14;i++){ctx.fillRect((i*173)%Math.max(W,1),((i*239+anim*1.2)%Math.max(H,1)),3,3);}
+ const r=roadRect();
+ ctx.fillStyle='#191c26';ctx.fillRect(r.x,0,r.w,H);
+ ctx.fillStyle='#00e5ff';ctx.fillRect(r.x-4,0,4,H);
+ ctx.fillStyle='#ff2d95';ctx.fillRect(r.x+r.w,0,4,H);
+ ctx.fillStyle='rgba(255,255,255,.88)';
+ const off=anim%90;
+ for(let y=-90+off;y<H;y+=90){
+  ctx.fillRect(r.x+r.w/3-3,y,6,42);
+  ctx.fillRect(r.x+r.w*2/3-3,y,6,42);
+ }
+ coinsArr.forEach(drawCoin);
+ enemies.forEach(function(e){drawCar(e.x,e.y,e.color,false);});
+ drawCar(playerX,playerY(),currentCar().color,true);
+}
+function loop(){requestAnimationFrame(loop);anim++;if(playing&&!paused)update();draw();}
+hideAll();show('menu');updateMenu();syncSettings();updateHUD();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
